@@ -376,6 +376,57 @@
         "status": "none",
         "complexity": "O(n) in the point count."
       }
+    },
+    {
+      "id": "inscribed_circles",
+      "summary": "Circles inside a polygon with optional holes, largest first and with disjoint interiors; the first is the largest inscribed circle, centered on the pole of inaccessibility.",
+      "input": {
+        "schema": "schemas/wasm.schema.json#/$defs/inscribed_circles.input",
+        "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
+      },
+      "output": {
+        "schema": "schemas/wasm.schema.json#/$defs/inscribed_circles.output",
+        "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
+      },
+      "contract_test": "src/wasm.rs::engine_card_tests::every_export_is_a_card_operation_with_its_arguments",
+      "hints": {
+        "read_only": true,
+        "destructive": false,
+        "idempotent": true,
+        "open_world": false
+      },
+      "effects": {
+        "filesystem": "none",
+        "network": "none",
+        "clock": "none",
+        "randomness": "none"
+      },
+      "determinism": {
+        "kind": "deterministic",
+        "test": "src/wasm.rs::engine_card_tests::the_crate_reads_no_clock_and_no_randomness"
+      },
+      "validation": {
+        "status": "partial",
+        "checks": [
+          {
+            "claim": "The largest inscribed circle of a rectangle, a 3-4-5 right triangle, a square with a square hole and a U shape has its closed-form radius.",
+            "reference_kind": "literature",
+            "reference": "Closed forms of elementary geometry: half the short side; triangle inradius = area / semiperimeter; tangent-circle equation (d - r) * sqrt(2) = r for a circle touching two walls and a corner",
+            "method": "compares five shapes",
+            "tolerance": "1e-5 absolute (the requested precision)",
+            "test": "src/inscribed.rs::tests::hole_pushes_the_pole_into_a_corner"
+          }
+        ],
+        "limits": [
+          "Beyond the closed forms the checks are properties, not references: on random star-shaped polygons no point of a 49 x 49 grid is farther from the boundary than the radius plus the precision, and the circles lie inside and clear of each other.",
+          "Rings are taken as simple (non-self-intersecting); a self-intersecting ring is not detected.",
+          "A precision below 1e-6 of the larger bounding-box side is raised to it; where the farthest points form a ridge (a rectangle's midline) the work grows with size / precision."
+        ]
+      },
+      "performance": {
+        "status": "none",
+        "complexity": "O(m * k * (n + m)) for m circles, n vertices and k search cells per circle."
+      }
     }
   ]
 }

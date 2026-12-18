@@ -14,6 +14,11 @@ Maintained from 0.1.1 onward; earlier entries list release dates only (see git h
   given precision -- the interior point farthest from the boundary and its distance to it.
 - `inscribed::inscribed_circles`: up to a requested number of circles inside a polygon, largest first, with disjoint
   interiors -- each is the largest that fits beside the ones before it. A compact stand-in for a shape.
+- WebAssembly: `inscribed_circles(exterior, holes?, max_circles?, precision?)` returns the same circles as
+  `{ center, radius }` objects. `max_circles` defaults to 1 and `precision` to 1e-4 of the larger bounding-box side.
+  It refuses with three codes new to this package, now also in `codes()`: `insufficient_data` (fewer than 3 points),
+  `degenerate_data` (an exterior without area) and `parameter_out_of_range` (`max_circles` below 0, `precision` not
+  above 0).
 
 ## [0.7.0] - 2026-11-09
 

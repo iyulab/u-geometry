@@ -53,15 +53,21 @@ enum Code {
     MalformedInput,
     ValueNotFinite,
     EmptyInput,
+    InsufficientData,
+    DegenerateData,
+    ParameterOutOfRange,
     /// The package failed, not the input.
     Internal,
 }
 
 impl Code {
-    const ALL: [Code; 4] = [
+    const ALL: [Code; 7] = [
         Code::MalformedInput,
         Code::ValueNotFinite,
         Code::EmptyInput,
+        Code::InsufficientData,
+        Code::DegenerateData,
+        Code::ParameterOutOfRange,
         Code::Internal,
     ];
 
@@ -70,6 +76,9 @@ impl Code {
             Code::MalformedInput => "malformed_input",
             Code::ValueNotFinite => "value_not_finite",
             Code::EmptyInput => "empty_input",
+            Code::InsufficientData => "insufficient_data",
+            Code::DegenerateData => "degenerate_data",
+            Code::ParameterOutOfRange => "parameter_out_of_range",
             Code::Internal => "internal",
         }
     }
@@ -78,7 +87,9 @@ impl Code {
     fn fields(self) -> &'static [&'static str] {
         match self {
             Code::MalformedInput | Code::ValueNotFinite => &["parameter", "index"],
-            Code::EmptyInput => &["parameter"],
+            Code::EmptyInput | Code::DegenerateData => &["parameter"],
+            Code::InsufficientData => &["parameter", "min", "got"],
+            Code::ParameterOutOfRange => &["parameter", "min", "exclusive_min", "got"],
             Code::Internal => &[],
         }
     }
@@ -143,6 +154,22 @@ fn refuse(code: Code, parameter: &str, message: String) -> JsValue {
     let _ = js_sys::Reflect::set(&err, &"code".into(), &code.name().into());
     let _ = js_sys::Reflect::set(&err, &"parameter".into(), &parameter.into());
     err.into()
+}
+
+/// A refusal that carries values besides `parameter` -- the bound that was
+/// missed and what was given. Every name must be one the code declares
+/// ([`Code::fields`]), so [`codes`] stays the whole truth.
+fn refuse_with(code: Code, parameter: &str, message: String, fields: &[(&str, f64)]) -> JsValue {
+    let err = refuse(code, parameter, message);
+    for (name, value) in fields {
+        debug_assert!(
+            code.fields().contains(name),
+            "{name} is not declared for {code:?}"
+        );
+        // `Reflect::set` on a freshly created ordinary object cannot fail.
+        let _ = js_sys::Reflect::set(&err, &(*name).into(), &JsValue::from(*value));
+    }
+    err
 }
 
 /// `internal`: the package failed, not the input -- there is nothing in the
@@ -524,6 +551,133 @@ pub fn transform_points(
     to_js(&out)
 }
 
+/// A circle inside a polygon, serialized as `{"center": {x, y}, "radius": r}`.
+#[derive(Serialize, Deserialize, tsify::Tsify)]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+struct InscribedCircle {
+    center: Point2D,
+    radius: f64,
+}
+
+/// Finds circles inside a polygon, largest first, with disjoint interiors.
+///
+/// The first is the largest circle that fits inside (its center is the pole
+/// of inaccessibility -- the interior point farthest from the boundary); each
+/// next one is the largest that fits beside those before it. The list ends
+/// early when no room wider than `precision` is left.
+///
+/// # Arguments
+/// - `exterior`: the outer ring, at least 3 `{"x", "y"}` points, either winding
+/// - `holes`: rings cut out of it; omitted or `null` for none
+/// - `max_circles`: how many circles at most, a whole number >= 0; default 1
+/// - `precision`: each radius is within this of the largest possible, > 0;
+///   default (and floor) a fraction of the larger side of the bounding box --
+///   1e-4 by default, never below 1e-6
+///
+/// # Returns
+/// Array of `{"center": {x, y}, "radius": number}`. Throws `insufficient_data`
+/// for fewer than 3 points, `degenerate_data` for an exterior without area,
+/// `parameter_out_of_range` for a negative `max_circles` or a `precision`
+/// that is not positive.
+#[wasm_bindgen(unchecked_return_type = "InscribedCircle[]")]
+pub fn inscribed_circles(
+    #[wasm_bindgen(unchecked_param_type = "Point2D[]")] exterior: JsValue,
+    #[wasm_bindgen(unchecked_optional_param_type = "Point2D[][] | null")] holes: Option<JsValue>,
+    #[wasm_bindgen(unchecked_optional_param_type = "number | null")] max_circles: Option<f64>,
+    #[wasm_bindgen(unchecked_optional_param_type = "number | null")] precision: Option<f64>,
+) -> Result<JsValue, JsValue> {
+    let exterior = parse_points(exterior, "exterior")?;
+    let holes: Vec<Vec<Point2D>> = match holes {
+        Some(js) if !js.is_null() && !js.is_undefined() => from_js(js, "holes")?,
+        _ => Vec::new(),
+    };
+    let max_circles = circle_count(max_circles)?;
+    if exterior.len() < 3 {
+        return Err(refuse_with(
+            Code::InsufficientData,
+            "exterior",
+            format!(
+                "exterior: a polygon needs at least 3 points, got {}",
+                exterior.len()
+            ),
+            &[("min", 3.0), ("got", exterior.len() as f64)],
+        ));
+    }
+    let ring: Vec<(f64, f64)> = exterior.iter().map(|p| p.to_tuple()).collect();
+    let (mut min, mut max) = (ring[0], ring[0]);
+    for &(x, y) in &ring {
+        min = (min.0.min(x), min.1.min(y));
+        max = (max.0.max(x), max.1.max(y));
+    }
+    let size = (max.0 - min.0).max(max.1 - min.1);
+    if crate::polygon::area(&ring) == 0.0 || !size.is_finite() {
+        return Err(refuse(
+            Code::DegenerateData,
+            "exterior",
+            "exterior: the polygon encloses no area".to_string(),
+        ));
+    }
+    let precision = match precision {
+        None => size * DEFAULT_RELATIVE_PRECISION,
+        Some(p) => {
+            let p = finite_arg(p, "precision")?;
+            if p <= 0.0 {
+                return Err(refuse_with(
+                    Code::ParameterOutOfRange,
+                    "precision",
+                    format!("precision: must be greater than 0, got {p}"),
+                    &[("exclusive_min", 0.0), ("got", p)],
+                ));
+            }
+            p
+        }
+    };
+    let hole_rings: Vec<Vec<(f64, f64)>> = holes
+        .iter()
+        .map(|hole| hole.iter().map(|p| p.to_tuple()).collect())
+        .collect();
+    let hole_refs: Vec<&[(f64, f64)]> = hole_rings.iter().map(|h| h.as_slice()).collect();
+    let circles: Vec<InscribedCircle> =
+        crate::inscribed::inscribed_circles(&ring, &hole_refs, max_circles, precision)
+            .into_iter()
+            .map(|c| InscribedCircle {
+                center: Point2D::from_tuple(c.center),
+                radius: c.radius,
+            })
+            .collect();
+    to_js(&circles)
+}
+
+/// `precision` when the caller gives none, as a fraction of the larger side
+/// of the exterior's bounding box.
+const DEFAULT_RELATIVE_PRECISION: f64 = 1e-4;
+
+/// `max_circles` as a count: absent is 1, a fraction is the wrong shape, a
+/// negative number is out of range.
+fn circle_count(max_circles: Option<f64>) -> Result<usize, JsValue> {
+    let Some(value) = max_circles else {
+        return Ok(1);
+    };
+    let value = finite_arg(value, "max_circles")?;
+    if value.fract() != 0.0 {
+        return Err(refuse(
+            Code::MalformedInput,
+            "max_circles",
+            format!("max_circles: must be a whole number, got {value}"),
+        ));
+    }
+    if value < 0.0 {
+        return Err(refuse_with(
+            Code::ParameterOutOfRange,
+            "max_circles",
+            format!("max_circles: must be at least 0, got {value}"),
+            &[("min", 0.0), ("got", value)],
+        ));
+    }
+    // `as` saturates: a count beyond `usize` asks for "as many as fit".
+    Ok(value as usize)
+}
+
 #[cfg(test)]
 mod path_tests {
     //! A value of the wrong type deep inside an argument is refused where it
@@ -602,8 +756,8 @@ mod engine_card_tests {
     //! The engine card's operations are this binding's exports, and the
     //! schemas it points at are generated from the types they read and return.
 
-    use super::{Aabb, Point2D};
-    use crate::engine_card::{arg, Schemas};
+    use super::{Aabb, InscribedCircle, Point2D};
+    use crate::engine_card::{arg, optional, Schemas};
 
     fn schemas() -> Schemas {
         let s = Schemas::new();
@@ -655,6 +809,16 @@ mod engine_card_tests {
                 arg("angle", s.of::<f64>()),
             ],
             s.of::<Vec<Point2D>>(),
+        );
+        s.op(
+            "inscribed_circles",
+            vec![
+                arg("exterior", s.of::<Vec<Point2D>>()),
+                optional("holes", s.of::<Option<Vec<Vec<Point2D>>>>()),
+                optional("max_circles", s.of::<Option<u32>>()),
+                optional("precision", s.of::<Option<f64>>()),
+            ],
+            s.of::<Vec<InscribedCircle>>(),
         );
         s
     }

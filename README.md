@@ -137,6 +137,7 @@ All functions take **native JS objects/arrays** (not JSON strings). A point is
 | `boundary_distance(polyA, polyB)` | `(Point[], Point[]) → number` | Minimum distance between the two boundaries (clearance); `0` when they touch or cross |
 | `polygon_bounds(points)` | `Point[] → AABB` | Axis-aligned bounding box |
 | `transform_points(points, tx, ty, angle)` | `(Point[], number, number, number) → Point[]` | Rigid transform (rotation in **radians** about origin, then translate) |
+| `inscribed_circles(exterior, holes?, maxCircles?, precision?)` | `(Point[], Point[][]?, number?, number?) → Circle[]` | Circles inside a polygon (with optional holes), largest first, interiors disjoint. The first is the largest inscribed circle — its center is the pole of inaccessibility. `maxCircles` defaults to 1; `precision` (how close each radius is to the largest possible) defaults to 1e-4 of the larger bounding-box side and is never taken below 1e-6 of it |
 | `codes()` | `() → Codes` | Every refusal `code` and the fields that can come with it: `{ refusals: [{ code, fields }], violations: [] }`, built from the table the refusals come from (the table under **Errors** explains each) |
 
 ```js
@@ -161,9 +162,19 @@ nesting/packing placement self-checks. Holes are not considered.
 
 **JSON schema**
 
+```js
+import { inscribed_circles } from '@iyulab/u-geometry';
+
+const plate = [{x:0,y:0},{x:4,y:0},{x:4,y:2},{x:0,y:2}];
+const [largest] = inscribed_circles(plate);
+console.log(largest.radius.toFixed(3)); // 1.000 — half the short side
+console.log(inscribed_circles(plate, null, 3).length); // 3
+```
+
 ```text
 Point ::= { "x": number, "y": number }
 AABB  ::= { "min": Point, "max": Point }
+Circle ::= { "center": Point, "radius": number }
 ```
 
 **Errors.** A refusal throws an `Error` whose `message` is readable text and
@@ -183,6 +194,9 @@ try {
 |---|---|---|
 | `malformed_input` | `parameter`, `index` (inside an array) | An argument of the wrong shape or type, or a JSON string |
 | `empty_input` | `parameter` | `polygon_bounds` given no points |
+| `insufficient_data` | `parameter`, `min`, `got` | `inscribed_circles` given an exterior of fewer than 3 points |
+| `degenerate_data` | `parameter` | `inscribed_circles` given an exterior that encloses no area |
+| `parameter_out_of_range` | `parameter`, `got`, and `min` (closed bound) or `exclusive_min` (open bound) | `maxCircles` below 0, or `precision` not greater than 0 |
 | `value_not_finite` | `parameter`, `index` | A NaN or ±Infinity anywhere in an argument — `parameter` is the path to it, `index` its position in that array, or `null` |
 | `internal` | — | A result the package could not hand back — a fault in the package, not in the input; please report it |
 

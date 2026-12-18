@@ -16,6 +16,23 @@
       ],
       "type": "object"
     },
+    "InscribedCircle": {
+      "description": "A circle inside a polygon, serialized as `{\"center\": {x, y}, \"radius\": r}`.",
+      "properties": {
+        "center": {
+          "$ref": "#/$defs/Point2D"
+        },
+        "radius": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "center",
+        "radius"
+      ],
+      "type": "object"
+    },
     "Point2D": {
       "additionalProperties": false,
       "properties": {
@@ -80,6 +97,55 @@
     "convex_hull.output": {
       "items": {
         "$ref": "#/$defs/Point2D"
+      },
+      "type": "array"
+    },
+    "inscribed_circles.input": {
+      "additionalProperties": false,
+      "description": "The arguments of inscribed_circles(exterior, holes, max_circles, precision), by name; the WebAssembly function takes them in that order.",
+      "properties": {
+        "exterior": {
+          "items": {
+            "$ref": "#/$defs/Point2D"
+          },
+          "type": "array"
+        },
+        "holes": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/Point2D"
+            },
+            "type": "array"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "max_circles": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "precision": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "exterior"
+      ],
+      "type": "object"
+    },
+    "inscribed_circles.output": {
+      "items": {
+        "$ref": "#/$defs/InscribedCircle"
       },
       "type": "array"
     },
