@@ -38,6 +38,7 @@
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub mod collision;
+pub mod inscribed;
 pub mod minkowski;
 pub mod offset;
 pub mod polygon;

@@ -8,6 +8,13 @@ Maintained from 0.1.1 onward; earlier entries list release dates only (see git h
 
 ## [Unreleased]
 
+### Added
+
+- `inscribed::pole_of_inaccessibility`: the largest circle that fits inside a polygon (exterior ring plus holes), to a
+  given precision -- the interior point farthest from the boundary and its distance to it.
+- `inscribed::inscribed_circles`: up to a requested number of circles inside a polygon, largest first, with disjoint
+  interiors -- each is the largest that fits beside the ones before it. A compact stand-in for a shape.
+
 ## [0.7.0] - 2026-11-09
 
 ### Fixed

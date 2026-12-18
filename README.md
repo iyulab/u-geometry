@@ -21,6 +21,7 @@ u-geometry provides fundamental geometric primitives, transformations, polygon o
 | `robust` | Numerically robust geometric predicates (Shewchuk adaptive precision) |
 | `collision` | SAT-based collision detection (2D convex polygons), AABB overlap (2D and 3D) |
 | `minkowski` | Minkowski sum and No-Fit Polygon (NFP) for convex polygons |
+| `inscribed` | Largest inscribed circle (pole of inaccessibility) and a set of disjoint inscribed circles, for polygons with holes |
 | `spatial_index` | Linear-scan spatial indices for 2D and 3D AABB queries |
 | `nalgebra_types` | Re-exports of commonly used `nalgebra` types for version consistency |
 
@@ -73,6 +74,7 @@ cargo bench  # criterion benchmarks
 - Shewchuk (1997), *Adaptive Precision Floating-Point Arithmetic*
 - O'Rourke (1998), *Computational Geometry in C*
 - Ericson (2005), *Real-Time Collision Detection*
+- Garcia-Castellanos, Lombardo (2007), *Poles of inaccessibility: a calculation algorithm for the remotest places on Earth*
 
 ## Dependencies
 
