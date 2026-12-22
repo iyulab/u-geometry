@@ -33,10 +33,10 @@ u-geometry provides fundamental geometric primitives, transformations, polygon o
 
 ```toml
 [dependencies]
-u-geometry = "0.7"
+u-geometry = "0.8"
 
 # with serde support
-u-geometry = { version = "0.7", features = ["serde"] }
+u-geometry = { version = "0.8", features = ["serde"] }
 ```
 
 ```rust

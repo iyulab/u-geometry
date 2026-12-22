@@ -8,6 +8,8 @@ Maintained from 0.1.1 onward; earlier entries list release dates only (see git h
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 ### Added
 
 - `inscribed::pole_of_inaccessibility`: the largest circle that fits inside a polygon (exterior ring plus holes), to a
