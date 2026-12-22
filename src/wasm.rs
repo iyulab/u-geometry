@@ -323,7 +323,8 @@ fn from_js<T: serde::de::DeserializeOwned>(value: JsValue, param: &str) -> Resul
 }
 
 /// Where in the argument `param` a request stopped deserializing, as the
-/// refusal reports it: the field (`design[1]`, `points[0].y`) and, when the
+/// refusal reports it: the path from the argument (`design[1]`, `points[0].y`)
+/// -- the name [`find_non_finite`] gives the same place -- and, when the
 /// failure sits in an array, its position there -- the same `parameter` /
 /// `index` a number array read element by element reports. Without it a
 /// `null` three levels down was "invalid type: null, expected f64" with no
@@ -340,23 +341,16 @@ fn failure_site(param: &str, path: &serde_path_to_error::Path) -> (String, Optio
         Some(Segment::Seq { .. }) => &segments[..segments.len() - 1],
         _ => &segments[..],
     };
-    let mut name = String::new();
+    let mut name = param.to_string();
     for segment in named {
         match segment {
             Segment::Seq { index } => name.push_str(&format!("[{index}]")),
             Segment::Map { key } | Segment::Enum { variant: key } => {
-                if !name.is_empty() {
-                    name.push('.');
-                }
+                name.push('.');
                 name.push_str(key);
             }
             Segment::Unknown => name.push_str(".?"),
         }
-    }
-    // A top-level array argument (`data[1][2]`) or a failure at the root
-    // (a missing field) is named by the argument itself.
-    if name.is_empty() || name.starts_with('[') {
-        name.insert_str(0, param);
     }
     (name, index)
 }

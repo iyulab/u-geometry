@@ -197,7 +197,7 @@ try {
 | `insufficient_data` | `parameter`, `min`, `got` | `inscribed_circles` given an exterior of fewer than 3 points |
 | `degenerate_data` | `parameter` | `inscribed_circles` given an exterior that encloses no area |
 | `parameter_out_of_range` | `parameter`, `got`, and `min` (closed bound) or `exclusive_min` (open bound) | `maxCircles` below 0, or `precision` not greater than 0 |
-| `value_not_finite` | `parameter`, `index` | A NaN or ±Infinity anywhere in an argument — `parameter` is the path to it, `index` its position in that array, or `null` |
+| `value_not_finite` | `parameter`, `index` | A NaN or ±Infinity anywhere in an argument — `parameter` is the path to it (`holes[0][0].y`), `index` its position in that array, or `null` |
 | `internal` | — | A result the package could not hand back — a fault in the package, not in the input; please report it |
 
 ## Related

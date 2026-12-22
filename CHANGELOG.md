@@ -20,6 +20,11 @@ Maintained from 0.1.1 onward; earlier entries list release dates only (see git h
   `degenerate_data` (an exterior without area) and `parameter_out_of_range` (`max_circles` below 0, `precision` not
   above 0).
 
+### Changed
+
+- WebAssembly refusals name one place one way, whatever the reason: a coordinate of the wrong type in `point` is
+  `point.y`, as a NaN there already was, instead of `y`.
+
 ## [0.7.0] - 2026-11-09
 
 ### Fixed

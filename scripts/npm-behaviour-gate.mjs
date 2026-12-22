@@ -75,6 +75,11 @@ e = refusal(() => m.inscribed_circles(square, [[{ x: 1, y: Infinity }]]))
 ok(e.code === 'value_not_finite' && e.parameter === 'holes[0][0].y', `code=${e.code} parameter=${e.parameter}`)
 e = refusal(() => m.inscribed_circles(square, null, 1, NaN))
 ok(e.code === 'value_not_finite' && e.parameter === 'precision', `code=${e.code} parameter=${e.parameter}`)
+// The same place has the same name whichever reason refuses it.
+for (const [y, code] of [[NaN, 'value_not_finite'], [null, 'malformed_input']]) {
+  e = refusal(() => m.point_in_polygon({ x: 1, y }, square))
+  ok(e.code === code && e.parameter === 'point.y', `point.y ${y}: code=${e.code} parameter=${e.parameter}`)
+}
 
 // Every code thrown above is in the published catalog.
 const published = new Set(m.codes().refusals.map((r) => r.code))
