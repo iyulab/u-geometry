@@ -155,6 +155,11 @@ fn boundary_borders_interior(probe: &[(f64, f64)], target: &[(f64, f64)]) -> boo
             .collect();
         for piece in points.windows(2) {
             let (s0, s1) = (piece[0], piece[1]);
+            // A vertex the target repeats splits the edge twice in one place;
+            // a point has no interior beside it.
+            if s0 == s1 {
+                continue;
+            }
             // A piece along an edge of the target: overlap iff both interiors
             // lie on the same side of the shared line.
             let shared = (0..m).find(|&j| {
@@ -488,6 +493,22 @@ mod tests {
 
     fn triangle(x: f64, y: f64, size: f64) -> Vec<(f64, f64)> {
         vec![(x, y), (x + size, y), (x + size / 2.0, y + size)]
+    }
+
+    /// A ring that repeats a vertex touches where the ring without it touches,
+    /// whichever way its edges leave that vertex.
+    #[test]
+    fn a_repeated_vertex_on_an_edge_is_a_touch() {
+        let a = square(0.0, 0.0, 10.0);
+        let once = vec![(15.0, 4.0), (10.0, 5.0), (15.0, 0.0), (20.0, 3.0)];
+        let mut twice = once.clone();
+        twice.insert(1, once[1]);
+        for b in [&once, &twice] {
+            assert!(!polygons_intersect(&a, b), "{b:?}");
+            assert!(!polygons_intersect(b, &a), "{b:?}");
+        }
+        let inside: Vec<_> = twice.iter().map(|p| (p.0 - 1.0, p.1)).collect();
+        assert!(polygons_intersect(&a, &inside));
     }
 
     #[test]

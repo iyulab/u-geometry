@@ -8,6 +8,11 @@ Maintained from 0.1.1 onward; earlier entries list release dates only (see git h
 
 ## [Unreleased]
 
+### Fixed
+
+- `polygons_intersect` could report an overlap when a polygon only touched the other's edge with a vertex it lists twice
+  in a row.
+
 ## [0.8.0] - 2026-12-23
 
 ### Added
