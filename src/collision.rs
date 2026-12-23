@@ -78,18 +78,23 @@ pub fn polygons_intersect(poly_a: &[(f64, f64)], poly_b: &[(f64, f64)]) -> bool 
     }
 
     // Broad phase: disjoint bounding boxes cannot overlap.
-    if let (Some(aabb_a), Some(aabb_b)) = (aabb_from_tuples(poly_a), aabb_from_tuples(poly_b)) {
-        if !aabb_a.intersects(&aabb_b) {
-            return false;
-        }
+    let (Some(aabb_a), Some(aabb_b)) = (aabb_from_tuples(poly_a), aabb_from_tuples(poly_b)) else {
+        return false;
+    };
+    if !aabb_a.intersects(&aabb_b) {
+        return false;
     }
 
-    // Narrow phase 1: any pair of edges properly crosses → overlap.
+    // Narrow phase 1: any pair of edges properly crosses → overlap. An edge
+    // clear of the other polygon's box crosses none of its edges.
     let n = poly_a.len();
     let m = poly_b.len();
     for i in 0..n {
         let a0 = poly_a[i];
         let a1 = poly_a[(i + 1) % n];
+        if clear_of_box(a0, a1, &aabb_b) {
+            continue;
+        }
         for j in 0..m {
             let b0 = poly_b[j];
             let b1 = poly_b[(j + 1) % m];
@@ -102,7 +107,16 @@ pub fn polygons_intersect(poly_a: &[(f64, f64)], poly_b: &[(f64, f64)]) -> bool 
     // Narrow phase 2: no proper crossing. The overlap region, if any, is
     // bordered by a piece of one boundary with the other polygon's interior
     // beside it on that piece's interior side.
-    boundary_borders_interior(poly_a, poly_b) || boundary_borders_interior(poly_b, poly_a)
+    boundary_borders_interior(poly_a, poly_b, &aabb_b)
+        || boundary_borders_interior(poly_b, poly_a, &aabb_a)
+}
+
+/// Whether the segment `a`-`b` lies wholly beyond one side of `aabb`.
+fn clear_of_box(a: (f64, f64), b: (f64, f64), aabb: &AABB2) -> bool {
+    a.0.max(b.0) < aabb.min.x
+        || a.0.min(b.0) > aabb.max.x
+        || a.1.max(b.1) < aabb.min.y
+        || a.1.min(b.1) > aabb.max.y
 }
 
 /// Twice the signed area: positive for a counter-clockwise ring.
@@ -117,18 +131,25 @@ fn signed_area2(polygon: &[(f64, f64)]) -> f64 {
 }
 
 /// Whether `point` lies on the closed segment `a`-`b` (exact collinearity).
+/// The comparisons come first: most points are ruled out by them, and the
+/// exact predicate costs far more.
 fn on_segment(point: (f64, f64), a: (f64, f64), b: (f64, f64)) -> bool {
-    orient2d(a, b, point).is_collinear()
-        && point.0 >= a.0.min(b.0)
+    point.0 >= a.0.min(b.0)
         && point.0 <= a.0.max(b.0)
         && point.1 >= a.1.min(b.1)
         && point.1 <= a.1.max(b.1)
+        && orient2d(a, b, point).is_collinear()
 }
 
 /// With no proper crossing between the boundaries: whether some piece of
 /// `probe`'s boundary -- its edges split at `target`'s vertices lying on them
 /// -- has `target`'s interior beside it on `probe`'s interior side.
-fn boundary_borders_interior(probe: &[(f64, f64)], target: &[(f64, f64)]) -> bool {
+/// `target_box` is `target`'s bounding box.
+fn boundary_borders_interior(
+    probe: &[(f64, f64)],
+    target: &[(f64, f64)],
+    target_box: &AABB2,
+) -> bool {
     // The interior lies left of each edge for a counter-clockwise ring.
     let side = |polygon: &[(f64, f64)]| signed_area2(polygon).signum();
     let (probe_side, target_side) = (side(probe), side(target));
@@ -137,6 +158,9 @@ fn boundary_borders_interior(probe: &[(f64, f64)], target: &[(f64, f64)]) -> boo
     for i in 0..n {
         let a0 = probe[i];
         let a1 = probe[(i + 1) % n];
+        if clear_of_box(a0, a1, target_box) {
+            continue;
+        }
         let (dx, dy) = (a1.0 - a0.0, a1.1 - a0.1);
         let length2 = dx * dx + dy * dy;
         if length2 == 0.0 {
@@ -192,14 +216,20 @@ fn segments_properly_intersect(
     b0: (f64, f64),
     b1: (f64, f64),
 ) -> bool {
-    let d1 = orient2d(b0, b1, a0);
-    let d2 = orient2d(b0, b1, a1);
-    let d3 = orient2d(a0, a1, b0);
-    let d4 = orient2d(a0, a1, b1);
-
-    let a_straddles_b = (d1.is_ccw() && d2.is_cw()) || (d1.is_cw() && d2.is_ccw());
-    let b_straddles_a = (d3.is_ccw() && d4.is_cw()) || (d3.is_cw() && d4.is_ccw());
-    a_straddles_b && b_straddles_a
+    // Segments whose boxes are apart do not meet. Touching boxes stay in: the
+    // predicates decide those.
+    if a0.0.max(a1.0) < b0.0.min(b1.0)
+        || b0.0.max(b1.0) < a0.0.min(a1.0)
+        || a0.1.max(a1.1) < b0.1.min(b1.1)
+        || b0.1.max(b1.1) < a0.1.min(a1.1)
+    {
+        return false;
+    }
+    let straddles = |p0, p1, q0, q1| {
+        let (d0, d1) = (orient2d(p0, p1, q0), orient2d(p0, p1, q1));
+        (d0.is_ccw() && d1.is_cw()) || (d0.is_cw() && d1.is_ccw())
+    };
+    straddles(b0, b1, a0, a1) && straddles(a0, a1, b0, b1)
 }
 
 /// Tests whether `point` lies in the **open interior** of a simple polygon —
@@ -213,19 +243,7 @@ fn strictly_inside(point: (f64, f64), polygon: &[(f64, f64)]) -> bool {
 /// edge and within its extent).
 fn point_on_boundary(point: (f64, f64), polygon: &[(f64, f64)]) -> bool {
     let n = polygon.len();
-    for i in 0..n {
-        let a = polygon[i];
-        let b = polygon[(i + 1) % n];
-        if orient2d(a, b, point).is_collinear()
-            && point.0 >= a.0.min(b.0)
-            && point.0 <= a.0.max(b.0)
-            && point.1 >= a.1.min(b.1)
-            && point.1 <= a.1.max(b.1)
-        {
-            return true;
-        }
-    }
-    false
+    (0..n).any(|i| on_segment(point, polygon[i], polygon[(i + 1) % n]))
 }
 
 /// SAT overlap test with configurable tolerance.
@@ -710,6 +728,75 @@ mod tests {
         let a = vec![(0.0, 0.0), (1.0, 0.0)]; // not a polygon
         let b = square(0.0, 0.0, 10.0);
         assert!(!polygons_intersect(&a, &b));
+    }
+
+    /// The overlap test with every pair of edges and vertices put to the exact
+    /// predicates, none ruled out by its box first.
+    fn intersect_without_boxes(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
+        let edges = |r: &[(f64, f64)]| -> Vec<_> {
+            (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).collect()
+        };
+        let on = |p: (f64, f64), (s, e): ((f64, f64), (f64, f64))| {
+            orient2d(s, e, p).is_collinear()
+                && (s.0.min(e.0)..=s.0.max(e.0)).contains(&p.0)
+                && (s.1.min(e.1)..=s.1.max(e.1)).contains(&p.1)
+        };
+        let straddles = |(s, e), (p, q)| {
+            let (x, y) = (orient2d(s, e, p), orient2d(s, e, q));
+            !x.is_collinear() && !y.is_collinear() && x.is_ccw() != y.is_ccw()
+        };
+        let crosses = |e, f| straddles(e, f) && straddles(f, e);
+        let borders = |probe: &[(f64, f64)], target: &[(f64, f64)]| {
+            let same_turn = signed_area2(probe).signum() == signed_area2(target).signum();
+            edges(probe).into_iter().any(|(s, e)| {
+                let d = (e.0 - s.0, e.1 - s.1);
+                if d == (0.0, 0.0) {
+                    return false;
+                }
+                let mut points: Vec<_> =
+                    target.iter().copied().filter(|&v| on(v, (s, e))).collect();
+                points.extend([s, e]);
+                points.sort_by(|p, q| {
+                    let along = |v: &(f64, f64)| (v.0 - s.0) * d.0 + (v.1 - s.1) * d.1;
+                    along(p).total_cmp(&along(q))
+                });
+                points.dedup();
+                points.windows(2).any(|w| {
+                    if let Some((p, q)) = edges(target)
+                        .into_iter()
+                        .find(|&f| on(w[0], f) && on(w[1], f))
+                    {
+                        return (d.0 * (q.0 - p.0) + d.1 * (q.1 - p.1) > 0.0) == same_turn;
+                    }
+                    let mid = ((w[0].0 + w[1].0) * 0.5, (w[0].1 + w[1].1) * 0.5);
+                    contains_point(target, mid) && !edges(target).into_iter().any(|f| on(mid, f))
+                })
+            })
+        };
+        edges(a)
+            .into_iter()
+            .any(|e| edges(b).into_iter().any(|f| crosses(e, f)))
+            || borders(a, b)
+            || borders(b, a)
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(4000))]
+
+        /// Ruling edges out by their boxes changes no answer. Rings on a small
+        /// grid touch at vertices and along edges all the time.
+        #[test]
+        fn prop_intersect_boxes_change_nothing(
+            a in proptest::collection::vec((0i32..7, 0i32..7), 3..9),
+            b in proptest::collection::vec((0i32..7, 0i32..7), 3..9),
+            shift in (-3i32..8, -3i32..8),
+        ) {
+            let ring = |r: &[(i32, i32)], t: (i32, i32)| -> Vec<(f64, f64)> {
+                r.iter().map(|p| (f64::from(p.0 + t.0), f64::from(p.1 + t.1))).collect()
+            };
+            let (a, b) = (ring(&a, (0, 0)), ring(&b, shift));
+            proptest::prop_assert_eq!(polygons_intersect(&a, &b), intersect_without_boxes(&a, &b));
+        }
     }
 
     proptest::proptest! {

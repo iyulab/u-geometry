@@ -13,6 +13,11 @@ Maintained from 0.1.1 onward; earlier entries list release dates only (see git h
 - `polygons_intersect` could report an overlap when a polygon only touched the other's edge with a vertex it lists twice
   in a row.
 
+### Changed
+
+- `polygons_intersect` rules out edges and vertices by their bounding boxes before the exact orientation predicates. The
+  answers are the same; polygons of many vertices whose boxes overlap but which do not are decided several times faster.
+
 ## [0.8.0] - 2026-12-23
 
 ### Added
