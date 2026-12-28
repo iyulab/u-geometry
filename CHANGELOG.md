@@ -8,6 +8,11 @@ Maintained from 0.1.1 onward; earlier entries list release dates only (see git h
 
 ## [Unreleased]
 
+### Added
+
+- The npm package carries `LICENSE` and `THIRD-PARTY-NOTICES`: the crates compiled into the WebAssembly module, with their
+  licence texts, taken from the build being packed.
+
 ## [0.8.1] - 2026-12-26
 
 ### Fixed
