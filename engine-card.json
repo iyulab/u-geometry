@@ -39,6 +39,7 @@
       "summary": "The unsigned area of a simple polygon (shoelace formula); fewer than three points give 0.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/polygon_area.input",
+        "arguments": ["points"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -88,6 +89,7 @@
       "summary": "The convex hull of a point set, counter-clockwise from the lowest point, with collinear points dropped (Graham scan, robust orientation tests); fewer than three points come back as given.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/convex_hull.input",
+        "arguments": ["points"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -137,6 +139,7 @@
       "summary": "Whether a point lies inside a simple polygon or on its boundary (winding number).",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/point_in_polygon.input",
+        "arguments": ["point", "polygon"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -186,6 +189,7 @@
       "summary": "Whether the interiors of two simple polygons, convex or concave, overlap; polygons that only share an edge or a vertex do not.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/polygons_intersect.input",
+        "arguments": ["poly_a", "poly_b"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -235,6 +239,7 @@
       "summary": "The smallest distance between the boundaries of two polygons: 0 when they touch or cross, the gap when one sits strictly inside the other. One point is a point, two a segment.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/boundary_distance.input",
+        "arguments": ["poly_a", "poly_b"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -284,6 +289,7 @@
       "summary": "The axis-aligned bounding box of a non-empty point set.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/polygon_bounds.input",
+        "arguments": ["points"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -333,6 +339,7 @@
       "summary": "Rotates points about the origin by an angle in radians (counter-clockwise), then translates them; a rigid motion with no reflection.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/transform_points.input",
+        "arguments": ["points", "tx", "ty", "angle"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -382,6 +389,7 @@
       "summary": "Circles inside a polygon with optional holes, largest first and with disjoint interiors; the first is the largest inscribed circle, centered on the pole of inaccessibility.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/inscribed_circles.input",
+        "arguments": ["exterior", "holes", "max_circles", "precision"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
