@@ -13,6 +13,11 @@ Maintained from 0.1.1 onward; earlier entries list release dates only (see git h
 - The npm package carries `LICENSE` and `THIRD-PARTY-NOTICES`: the crates compiled into the WebAssembly module, with their
   licence texts, taken from the build being packed.
 
+### Fixed
+
+- WebAssembly: an array where an object belongs (a point given as `[1, 2]`) was read as the object's fields in order; it is refused
+  (`malformed_input`, at its position).
+
 ## [0.8.1] - 2026-12-26
 
 ### Fixed

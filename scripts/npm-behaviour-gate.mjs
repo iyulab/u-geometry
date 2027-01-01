@@ -70,6 +70,10 @@ ok(e.code === 'parameter_out_of_range' && e.parameter === 'precision' && e.exclu
 e = refusal(() => m.inscribed_circles(square, null, 2.5))
 ok(e.code === 'malformed_input' && e.parameter === 'max_circles', `code=${e.code} parameter=${e.parameter}`)
 
+// A point is an object; a pair of numbers is not read as one.
+e = refusal(() => m.convex_hull([{ x: 0, y: 0 }, [1, 0], { x: 0, y: 1 }]))
+ok(e instanceof Error && e.code === 'malformed_input' && e.parameter === 'points' && e.index === 1, `a pair as a point: ${e && e.code} ${e && e.parameter}@${e && e.index}`)
+
 // A non-finite number is named where it sits, however deep.
 e = refusal(() => m.inscribed_circles(square, [[{ x: 1, y: Infinity }]]))
 ok(e.code === 'value_not_finite' && e.parameter === 'holes[0][0].y', `code=${e.code} parameter=${e.parameter}`)

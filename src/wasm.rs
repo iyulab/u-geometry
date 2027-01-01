@@ -308,7 +308,7 @@ fn from_js<T: serde::de::DeserializeOwned>(value: JsValue, param: &str) -> Resul
     // through serde_json::Value so the strict wire schema is enforced.
     let json: serde_json::Value = serde_wasm_bindgen::from_value(value)
         .map_err(|e| refuse(Code::MalformedInput, param, format!("{param}: {e}")))?;
-    serde_path_to_error::deserialize(json).map_err(|e| {
+    serde_path_to_error::deserialize(crate::objects_only::ObjectsOnly(json)).map_err(|e| {
         let (parameter, index) = failure_site(param, e.path());
         let err = refuse(
             Code::MalformedInput,
